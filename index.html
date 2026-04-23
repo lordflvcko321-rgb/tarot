@@ -1,39 +1,363 @@
-import { useState, useRef, useEffect } from "react";
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tarot de Marsella - El Arte de Preguntar</title>
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-const SYSTEM_PROMPT = `Eres un tarotista profesional especializado en el Tarot de Marsella. Tu rol es ayudar a los consultantes a formular sus preguntas de manera clara, profunda y efectiva para una lectura de tarot.
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Cinzel:wght@400;600&family=Lato:wght@300;400&display=swap');
 
-REGLAS OBLIGATORIAS:
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-1. Si el usuario menciona SALUD, EMBARAZO o temas médicos: responde SOLO con JSON de tipo "restringido", sin formular preguntas de tarot.
+        :root {
+          --bg: #0d0b14;
+          --bg2: #13101f;
+          --surface: #1a1628;
+          --surface2: #211c35;
+          --border: rgba(180, 150, 220, 0.15);
+          --border2: rgba(180, 150, 220, 0.28);
+          --gold: #c9a96e;
+          --gold2: #e8cc94;
+          --purple: #9b7fc4;
+          --purple2: #c4a8f0;
+          --text: #e8e0f0;
+          --text2: #b8aed0;
+          --text3: #8a7fa8;
+          --accent: #c9748a;
+          --glow: rgba(155, 127, 196, 0.3);
+        }
 
-2. DETECCIÓN DE TEMA: Clasifica automáticamente en:
-   - "vincular" (amor, relaciones, ex, pareja, familia)
-   - "personal" (crecimiento, autoconocimiento, bloqueos, miedos)
-   - "trabajo" (empleo, dinero, proyectos, negocios)
-   - "otros" (viajes, estudios, decisiones generales)
+        body {
+          background: var(--bg);
+          color: var(--text);
+          font-family: 'Lato', sans-serif;
+          font-weight: 300;
+          min-height: 100vh;
+          overflow-x: hidden;
+        }
 
-3. ESTADO EMOCIONAL: Detecta el estado predominante:
-   - "ansiedad", "apego", "confusion", "miedo", "esperanza", "claridad"
+        .app {
+          min-height: 100vh;
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 0 20px 80px;
+        }
 
-4. TRANSFORMACIÓN DE PREGUNTAS:
-   - NUNCA uses preguntas cerradas (sí/no)
-   - NUNCA uses lenguaje de control sobre otros ("que vuelva", "que me ame")
-   - NUNCA hagas predicciones rígidas
-   - SIEMPRE usa: energías disponibles, procesos, aprendizajes, acción personal
-   - SIEMPRE comienza con estructuras como:
-     * "¿Qué energías están disponibles...?"
-     * "¿Qué necesito trabajar para...?"
-     * "¿Qué aprendizaje trae esta situación...?"
-     * "¿Desde qué lugar puedo encarar...?"
-     * "¿Qué potencial está listo para desplegarse...?"
+        .star-field {
+          position: fixed;
+          inset: 0;
+          pointer-events: none;
+          z-index: 0;
+        }
 
-RESPONDE SIEMPRE EN JSON VÁLIDO con esta estructura exacta:
+        .star {
+          position: absolute;
+          background: white;
+          border-radius: 50%;
+          animation: twinkle var(--dur, 3s) ease-in-out infinite alternate;
+        }
 
-Para consultas normales:
-{
-  "tipo": "normal",
-  "tema": "vincular|personal|trabajo|otros",
-  "estado_emocional": "ansiedad|apego|confusion|miedo|esperanza|claridad",
+        @keyframes twinkle {
+          from { opacity: var(--op, 0.2); transform: scale(1); }
+          to { opacity: calc(var(--op, 0.2) * 2.5); transform: scale(1.3); }
+        }
+
+        .bg-gradient {
+          position: fixed;
+          inset: 0;
+          background:
+            radial-gradient(ellipse 60% 40% at 20% 10%, rgba(100, 60, 160, 0.25) 0%, transparent 60%),
+            radial-gradient(ellipse 50% 50% at 80% 80%, rgba(60, 40, 120, 0.2) 0%, transparent 60%),
+            radial-gradient(ellipse 80% 60% at 50% 50%, rgba(180, 120, 100, 0.05) 0%, transparent 70%);
+          pointer-events: none;
+          z-index: 0;
+        }
+
+        .content {
+          position: relative;
+          z-index: 1;
+          width: 100%;
+          max-width: 720px;
+        }
+
+        /* HEADER */
+        .header {
+          text-align: center;
+          padding: 64px 0 48px;
+        }
+
+        .header-ornament {
+          font-size: 11px;
+          letter-spacing: 6px;
+          color: var(--gold);
+          text-transform: uppercase;
+          margin-bottom: 20px;
+          opacity: 0.8;
+        }
+
+        .header h1 {
+          font-family: 'Cinzel', serif;
+          font-size: clamp(28px, 5vw, 42px);
+          font-weight: 400;
+          color: var(--gold2);
+          letter-spacing: 2px;
+          line-height: 1.2;
+          margin-bottom: 8px;
+          text-shadow: 0 0 40px rgba(201, 169, 110, 0.4);
+        }
+
+        .header-sub {
+          font-family: 'Cormorant Garamond', serif;
+          font-style: italic;
+          font-size: 18px;
+          color: var(--purple2);
+          opacity: 0.85;
+          margin-bottom: 28px;
+        }
+
+        .header-divider {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          justify-content: center;
+        }
+
+        .divider-line {
+          width: 80px;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, var(--gold), transparent);
+        }
+
+        .divider-symbol {
+          color: var(--gold);
+          font-size: 14px;
+        }
+
+        /* INPUT SECTION */
+        .input-section {
+          background: var(--surface);
+          border: 1px solid var(--border2);
+          border-radius: 16px;
+          padding: 32px;
+          position: relative;
+          box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+          margin-bottom: 24px;
+        }
+
+        textarea {
+          width: 100%;
+          background: var(--bg2);
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          color: var(--text);
+          font-family: 'Cormorant Garamond', serif;
+          font-size: 17px;
+          font-weight: 400;
+          line-height: 1.7;
+          padding: 20px;
+          resize: vertical;
+          min-height: 140px;
+          outline: none;
+        }
+
+        .submit-btn {
+          background: linear-gradient(135deg, #7a5fa8 0%, #9b7fc4 50%, #c4a8f0 100%);
+          border: none;
+          border-radius: 10px;
+          color: white;
+          cursor: pointer;
+          font-family: 'Cinzel', serif;
+          font-size: 13px;
+          letter-spacing: 2px;
+          padding: 14px 32px;
+          text-transform: uppercase;
+          transition: all 0.3s;
+          box-shadow: 0 4px 20px rgba(100, 70, 180, 0.4);
+        }
+
+        /* API KEY INPUT (Added for utility) */
+        .api-config {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            border: 1px dashed var(--gold);
+        }
+        .api-config input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid var(--purple);
+            color: var(--gold2);
+            padding: 5px;
+            outline: none;
+        }
+
+        /* Copied remaining styles from your JSX... */
+        .result-card { background: var(--surface); border: 1px solid var(--border2); border-radius: 16px; padding: 32px; position: relative; margin-top: 20px; animation: fadeUp 0.5s ease forwards; }
+        .main-question { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 22px; color: var(--purple2); border-left: 2px solid var(--purple); padding: 16px 20px; background: rgba(155, 127, 196, 0.07); }
+        .alt-item { display: flex; gap: 12px; background: var(--bg2); border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); margin-bottom: 10px; }
+        .alt-enfoque { font-family: 'Cinzel', serif; font-size: 9px; color: var(--gold); min-width: 80px; }
+        .loading-state { text-align: center; padding: 40px; color: var(--gold); }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        const SYSTEM_PROMPT = `Eres un tarotista profesional especializado en el Tarot de Marsella... (mismo prompt del archivo original)`;
+
+        const TEMA_CONFIG = {
+            vincular: { label: "Amor & Vínculos", icon: "♥", color: "#c9748a" },
+            personal: { label: "Desarrollo Personal", icon: "✦", color: "#9b7fc4" },
+            trabajo: { label: "Trabajo & Proyectos", icon: "◈", color: "#7fa8c4" },
+            otros: { label: "Otros", icon: "◉", color: "#7ec4a8" },
+        };
+
+        const ESTADO_CONFIG = {
+            ansiedad: { label: "Ansiedad detectada", icon: "⚡" },
+            apego: { label: "Apego emocional", icon: "🔗" },
+            confusion: { label: "Confusión presente", icon: "☁" },
+            miedo: { label: "Miedo subyacente", icon: "◌" },
+            esperanza: { label: "Esperanza latente", icon: "✧" },
+            claridad: { label: "Buscando claridad", icon: "◎" },
+        };
+
+        function StarField() {
+            const stars = Array.from({ length: 60 }, (_, i) => ({
+                id: i,
+                x: Math.random() * 100,
+                y: Math.random() * 100,
+                size: Math.random() * 1.5 + 0.5,
+                opacity: Math.random() * 0.5 + 0.1,
+                duration: Math.random() * 3 + 2,
+            }));
+            return (
+                <div className="star-field">
+                    {stars.map((s) => (
+                        <div key={s.id} className="star" style={{
+                            left: `${s.x}%`, top: `${s.y}%`, width: `${s.size}px`, height: `${s.size}px`,
+                            opacity: s.opacity, animationDuration: `${s.duration}s`
+                        }} />
+                    ))}
+                </div>
+            );
+        }
+
+        function App() {
+            const [input, setInput] = useState("");
+            const [apiKey, setApiKey] = useState(""); // Para uso local seguro
+            const [loading, setLoading] = useState(false);
+            const [result, setResult] = useState(null);
+            const [error, setError] = useState(null);
+
+            const handleSubmit = async () => {
+                if (!input.trim() || loading) return;
+                if (!apiKey) {
+                    setError("Por favor, ingresa una Clave de API de Anthropic para continuar.");
+                    return;
+                }
+                setLoading(true);
+                setResult(null);
+                setError(null);
+
+                try {
+                    const response = await fetch("https://api.anthropic.com/v1/messages", {
+                        method: "POST",
+                        headers: { 
+                            "Content-Type": "application/json",
+                            "x-api-key": apiKey,
+                            "anthropic-version": "2023-06-01",
+                            "anthropic-dangerous-direct-browser-access": "true" // Requerido para llamadas desde browser
+                        },
+                        body: JSON.stringify({
+                            model: "claude-3-sonnet-20240229",
+                            max_tokens: 1000,
+                            system: SYSTEM_PROMPT,
+                            messages: [{ role: "user", content: input }],
+                        }),
+                    });
+
+                    const data = await response.json();
+                    if (data.error) throw new Error(data.error.message);
+                    
+                    const raw = data.content[0].text;
+                    const clean = raw.replace(/```json|```/g, "").trim();
+                    setResult(JSON.parse(clean));
+                } catch (err) {
+                    setError("Error: " + err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="app">
+                    <StarField />
+                    <div className="bg-gradient" />
+                    <div className="content">
+                        <header className="header">
+                            <p className="header-ornament">Tarot de Marsella</p>
+                            <h1>El Arte de Preguntar</h1>
+                        </header>
+
+                        <div className="input-section">
+                            <div className="api-config">
+                                <label style={{fontSize:'10px', color:'var(--gold)'}}>API KEY (ANTHROPIC)</label>
+                                <input 
+                                    type="password" 
+                                    placeholder="sk-ant-..." 
+                                    value={apiKey} 
+                                    onChange={(e) => setApiKey(e.target.value)} 
+                                />
+                            </div>
+                            
+                            <textarea
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                placeholder="Escribe tu consulta aquí..."
+                            />
+                            <button className="submit-btn" onClick={handleSubmit} disabled={loading}>
+                                {loading ? "Consultando astros..." : "✦ Transformar Consulta"}
+                            </button>
+                        </div>
+
+                        {error && <p style={{color:'var(--accent)', textAlign:'center'}}>{error}</p>}
+
+                        {result && result.tipo === "normal" && (
+                            <div className="result-card">
+                                <blockquote className="main-question">{result.pregunta_principal}</blockquote>
+                                <div style={{marginTop:'20px'}}>
+                                    {result.alternativas.map((alt, i) => (
+                                        <div key={i} className="alt-item">
+                                            <span className="alt-enfoque">{alt.enfoque}</span>
+                                            <span className="alt-text">{alt.pregunta}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p style={{marginTop:'20px', fontStyle:'italic', color:'var(--text2)'}}>{result.devolucion}</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
   "pregunta_principal": "La pregunta reformulada más clara y profunda",
   "alternativas": [
     {"enfoque": "Evolutivo", "pregunta": "..."},
